@@ -1,0 +1,71 @@
+{% extends "tracker/base.html" %}
+{% block title %}Tranzaksiyalar — Pul nazorati{% endblock %}
+{% block nav_txn %}active{% endblock %}
+{% block content %}
+
+<div class="section-title">Barcha tranzaksiyalar</div>
+
+<!-- Filter -->
+<form method="get" class="filter-bar">
+  <select name="type" onchange="this.form.submit()">
+    <option value="all" {% if ttype == "all" %}selected{% endif %}>Hammasi</option>
+    <option value="income" {% if ttype == "income" %}selected{% endif %}>Daromad</option>
+    <option value="expense" {% if ttype == "expense" %}selected{% endif %}>Xarajat</option>
+  </select>
+  <select name="cat" onchange="this.form.submit()">
+    <option value="">Barcha toifalar</option>
+    {% for c in all_cats %}
+      <option value="{{ c.pk }}" {% if cat_id == c.pk|stringformat:"s" %}selected{% endif %}>
+        {{ c.emoji }} {{ c.name }}
+      </option>
+    {% endfor %}
+  </select>
+  <select name="cur" onchange="this.form.submit()">
+    <option value="">Barcha valyuta</option>
+    <option value="UZS" {% if currency == "UZS" %}selected{% endif %}>So'm</option>
+    <option value="USD" {% if currency == "USD" %}selected{% endif %}>Dollar</option>
+  </select>
+</form>
+
+<!-- Jami -->
+<div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+  <div class="card-sm" style="display:flex;align-items:center;gap:8px;">
+    <span style="font-size:13px;color:#8A8478;">Daromad:</span>
+    <span style="font-family:'Space Mono',monospace;font-size:14px;font-weight:700;color:#1F6B4D;">{{ income_eq }}</span>
+  </div>
+  <div class="card-sm" style="display:flex;align-items:center;gap:8px;">
+    <span style="font-size:13px;color:#8A8478;">Xarajat:</span>
+    <span style="font-family:'Space Mono',monospace;font-size:14px;font-weight:700;color:#A23E2B;">{{ expense_eq }}</span>
+  </div>
+</div>
+
+<!-- Ro'yxat -->
+<div class="card">
+  {% if not transactions %}
+    <p style="text-align:center;padding:32px 0;color:#A09890;font-size:14px;">
+      Tranzaksiya topilmadi
+    </p>
+  {% endif %}
+
+  {% for t in transactions %}
+    <div class="txn-row">
+      <div class="txn-icon" style="background:{{ t.category.color }}22;">{{ t.category.emoji }}</div>
+      <div class="txn-main">
+        <div class="txn-cat">{{ t.category.name }}</div>
+        {% if t.note %}<div class="txn-note">{{ t.note }}</div>{% endif %}
+      </div>
+      <div class="txn-date">{{ t.date }}</div>
+      <div class="txn-amount {% if t.ttype == 'income' %}income{% else %}expense{% endif %}">
+        {% if t.ttype == "income" %}+{% else %}−{% endif %}
+        {{ t.amount|floatformat:0 }} {{ t.currency }}
+      </div>
+      <form method="post" action="{% url 'delete_transaction' t.pk %}" style="display:contents;">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="transactions">
+        <button type="submit" class="btn-danger" onclick="return confirm('O\'chirilsinmi?')">✕</button>
+      </form>
+    </div>
+  {% endfor %}
+</div>
+
+{% endblock %}

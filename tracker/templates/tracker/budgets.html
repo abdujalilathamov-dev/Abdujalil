@@ -1,0 +1,70 @@
+{% extends "tracker/base.html" %}
+{% block title %}Byudjet — Pul nazorati{% endblock %}
+{% block nav_budget %}active{% endblock %}
+{% block content %}
+
+<div class="section-title">{{ month_name }} — oylik byudjet limitlari</div>
+<p style="color:#8A8478;font-size:13px;margin-bottom:22px;">
+  Har bir toifa uchun oylik xarajat limitini belgilang.
+  Joriy oy sarflagan summangiz shu limit bilan solishtiriladi.
+</p>
+
+<div style="display:flex;flex-direction:column;gap:14px;">
+  {% for item in budget_data %}
+    <div class="card">
+      <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;">
+
+        <!-- Toifa -->
+        <div style="display:flex;align-items:center;gap:10px;min-width:160px;flex:1;">
+          <div style="width:38px;height:38px;border-radius:10px;background:{{ item.cat.color }}22;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">
+            {{ item.cat.emoji }}
+          </div>
+          <div>
+            <div style="font-size:14px;font-weight:600;">{{ item.cat.name }}</div>
+            <div style="font-size:12px;color:#8A8478;margin-top:2px;">
+              Sarflangan: {{ item.spent }}
+            </div>
+          </div>
+        </div>
+
+        <!-- Progress -->
+        {% if item.budget %}
+          <div style="flex:2;min-width:160px;">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:#8A8478;margin-bottom:3px;">
+              <span>{{ item.spent }}</span>
+              <span>{{ item.limit }} — {{ item.pct }}%</span>
+            </div>
+            <div class="prog-track">
+              <div class="prog-fill {% if item.over %}prog-over{% elif item.pct > 70 %}prog-warn{% else %}prog-ok{% endif %}"
+                   style="width:{{ item.pct }}%;"></div>
+            </div>
+            {% if item.over %}
+              <div style="font-size:11px;color:#A23E2B;font-weight:600;">⚠️ Limitdan oshdi!</div>
+            {% endif %}
+          </div>
+        {% else %}
+          <div style="flex:2;min-width:160px;display:flex;align-items:center;">
+            <span style="font-size:13px;color:#A09890;">Limit belgilanmagan</span>
+          </div>
+        {% endif %}
+
+        <!-- Limit o'zgartirish -->
+        <form method="post" action="{% url 'save_budget' item.cat.pk %}"
+              style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
+          {% csrf_token %}
+          <input type="text" name="limit" placeholder="Limit"
+                 value="{% if item.budget %}{{ item.budget.limit_amount|floatformat:0 }}{% endif %}"
+                 style="width:110px;padding:7px 10px;border-radius:8px;border:1px solid rgba(30,27,20,0.18);font-family:'Space Mono',monospace;font-size:13px;">
+          <select name="currency" style="width:80px;padding:7px 8px;border-radius:8px;font-size:13px;">
+            <option value="UZS" {% if item.budget and item.budget.currency == "UZS" %}selected{% endif %}>so'm</option>
+            <option value="USD" {% if item.budget and item.budget.currency == "USD" %}selected{% endif %}>$</option>
+          </select>
+          <button type="submit" class="btn btn-primary btn-sm">Saqlash</button>
+        </form>
+
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+{% endblock %}

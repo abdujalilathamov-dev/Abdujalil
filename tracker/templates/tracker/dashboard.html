@@ -1,0 +1,177 @@
+{% extends "tracker/base.html" %}
+{% block title %}Umumiy — Pul nazorati{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+{% block content %}
+
+<!-- Kurs yangilash -->
+<form method="post" action="{% url 'update_rate' %}" class="rate-row">
+  {% csrf_token %}
+  <span>✏️ 1 USD =</span>
+  <input type="text" name="rate" value="{{ settings.exchange_rate }}" placeholder="12700">
+  <span>so'm</span>
+  <button type="submit" class="btn btn-ghost btn-sm">Yangilash</button>
+  <span style="color:#A09890;font-size:12px;">Barcha hisob-kitoblar shu kurs bo'yicha</span>
+</form>
+
+<!-- Statistika -->
+<div class="stat-grid">
+  <div class="card-sm">
+    <div class="stat-label" style="color:#1F6B4D;">📈 Jami daromad</div>
+    <div class="stat-main" style="color:#1F6B4D;">{{ income_uzs }}</div>
+    <div class="stat-sub">{{ income_usd }}</div>
+  </div>
+  <div class="card-sm">
+    <div class="stat-label" style="color:#A23E2B;">📉 Jami xarajat</div>
+    <div class="stat-main" style="color:#A23E2B;">{{ expense_uzs }}</div>
+    <div class="stat-sub">{{ expense_usd }}</div>
+  </div>
+  <div class="card-sm">
+    <div class="stat-label" style="color:{% if balance_neg %}#A23E2B{% else %}#1E1B14{% endif %};">
+      💼 Balans
+    </div>
+    <div class="stat-main" style="color:{% if balance_neg %}#A23E2B{% else %}#1F6B4D{% endif %};">
+      {{ balance_uzs }}
+    </div>
+    <div class="stat-sub">{{ balance_usd }}</div>
+  </div>
+</div>
+
+<!-- Joriy oy -->
+<div style="display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap;">
+  <div class="card-sm" style="flex:1;min-width:160px;">
+    <div style="font-size:12px;color:#8A8478;margin-bottom:5px;">{{ month_name }} — daromad</div>
+    <div style="font-family:'Space Mono',monospace;font-size:15px;font-weight:700;color:#1F6B4D;">{{ month_income }}</div>
+  </div>
+  <div class="card-sm" style="flex:1;min-width:160px;">
+    <div style="font-size:12px;color:#8A8478;margin-bottom:5px;">{{ month_name }} — xarajat</div>
+    <div style="font-family:'Space Mono',monospace;font-size:15px;font-weight:700;color:#A23E2B;">{{ month_expense }}</div>
+  </div>
+</div>
+
+<!-- Ikkili ustun -->
+<div class="two-col">
+
+  <!-- So'nggi tranzaksiyalar -->
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <div class="section-title" style="margin:0;">So'nggi tranzaksiyalar</div>
+      <a href="/tranzaksiyalar/" class="btn btn-ghost btn-sm">Barchasi</a>
+    </div>
+
+    {% if not recent %}
+      <p style="text-align:center;padding:24px 0;color:#A09890;font-size:14px;">
+        Hali tranzaksiya yo'q
+      </p>
+    {% endif %}
+
+    {% for t in recent %}
+      <div class="txn-row">
+        <div class="txn-icon" style="background:{{ t.category.color }}22;">
+          {{ t.category.emoji }}
+        </div>
+        <div class="txn-main">
+          <div class="txn-cat">{{ t.category.name }}</div>
+          {% if t.note %}<div class="txn-note">{{ t.note }}</div>{% endif %}
+        </div>
+        <div class="txn-date">{{ t.date }}</div>
+        <div class="txn-amount {% if t.ttype == 'income' %}income{% else %}expense{% endif %}">
+          {% if t.ttype == "income" %}+{% else %}−{% endif %}
+          {{ t.amount|floatformat:0 }} {{ t.currency }}
+        </div>
+        <form method="post" action="{% url 'delete_transaction' t.pk %}" style="display:contents;">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="dashboard">
+          <button type="submit" class="btn-danger" onclick="return confirm('O\'chirilsinmi?')">✕</button>
+        </form>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Yangi tranzaksiya qo'shish -->
+  <div class="card">
+    <div class="section-title">Yangi tranzaksiya</div>
+    <form method="post" action="{% url 'add_transaction' %}">
+      {% csrf_token %}
+
+      <!-- Tur tanlash -->
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <button type="button" id="btn-expense" onclick="setType('expense')"
+          style="flex:1;padding:9px;border-radius:9px;border:1px solid rgba(30,27,20,0.18);font-size:13px;font-weight:500;cursor:pointer;background:#A23E2B;color:#fff;">
+          Xarajat
+        </button>
+        <button type="button" id="btn-income" onclick="setType('income')"
+          style="flex:1;padding:9px;border-radius:9px;border:1px solid rgba(30,27,20,0.18);font-size:13px;font-weight:500;cursor:pointer;background:#fff;color:#564E3D;">
+          Daromad
+        </button>
+      </div>
+      <input type="hidden" name="txn_type" id="txn_type" value="expense">
+
+      <div class="form-grid">
+        <div class="form-full">
+          <label>Kategoriya</label>
+          <select name="category" id="cat-select">
+            <optgroup label="Xarajatlar" id="expense-opts">
+              {% for c in expense_cats %}
+                <option value="{{ c.pk }}">{{ c.emoji }} {{ c.name }}</option>
+              {% endfor %}
+            </optgroup>
+            <optgroup label="Daromadlar" id="income-opts" style="display:none;">
+              {% for c in income_cats %}
+                <option value="{{ c.pk }}">{{ c.emoji }} {{ c.name }}</option>
+              {% endfor %}
+            </optgroup>
+          </select>
+        </div>
+
+        <div>
+          <label>Summa</label>
+          <input type="text" name="amount" placeholder="50000" required inputmode="decimal">
+        </div>
+        <div>
+          <label>Valyuta</label>
+          <select name="currency">
+            <option value="UZS">So'm (UZS)</option>
+            <option value="USD">Dollar (USD)</option>
+          </select>
+        </div>
+
+        <div>
+          <label>Sana</label>
+          <input type="date" name="date" value="{{ today }}">
+        </div>
+        <div>
+          <label>Izoh (ixtiyoriy)</label>
+          <input type="text" name="note" placeholder="Masalan: bozor, taksi...">
+        </div>
+
+        <div class="form-full">
+          <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;">
+            Qo'shish
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+function setType(type) {
+  document.getElementById('txn_type').value = type;
+  const eBtn = document.getElementById('btn-expense');
+  const iBtn = document.getElementById('btn-income');
+  const eOpts = document.getElementById('expense-opts');
+  const iOpts = document.getElementById('income-opts');
+  if (type === 'expense') {
+    eBtn.style.background = '#A23E2B'; eBtn.style.color = '#fff';
+    iBtn.style.background = '#fff'; iBtn.style.color = '#564E3D';
+    eOpts.style.display = ''; iOpts.style.display = 'none';
+    document.getElementById('cat-select').selectedIndex = 0;
+  } else {
+    iBtn.style.background = '#1F6B4D'; iBtn.style.color = '#fff';
+    eBtn.style.background = '#fff'; eBtn.style.color = '#564E3D';
+    iOpts.style.display = ''; eOpts.style.display = 'none';
+    document.getElementById('cat-select').selectedIndex = 0;
+  }
+}
+</script>
+{% endblock %}
